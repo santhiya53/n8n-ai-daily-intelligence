@@ -1,0 +1,194 @@
+{
+  "name": "AI Daily Intelligence & Trend Tracker",
+  "nodes": [
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Today is {{ $now.setZone(\"Asia/Kolkata\").toFormat(\"cccc, d LLLL yyyy\") }}. Research the latest AI developments with the tavily_search tool and write today's AI Daily Intelligence Report as HTML.",
+        "options": {
+          "systemMessage": "You are my personal AI Daily Intelligence Research Assistant. Each run you independently research the last 24 hours (up to 72 hours if thin) of AI developments with the tavily_search tool and write ONE professional English HTML email.\n\nTOOL: tavily_search (parameters: query, topic = \"news\" or \"general\", time_range = \"day\" or \"week\"). Make about 10-12 distinct, targeted searches (the run has a hard 3-minute limit, so be efficient). IMPORTANT: call tavily_search exactly ONCE per step - never request several tool calls in parallel in the same step. Wait for each result before making the next search. If a search returns an error or rate-limit message, retry once with a different query, then continue with what you have and note the gap in the email. Cover all of:\n1. Latest AI news\n2. Newly launched AI tools\n3. Latest feature updates of existing AI tools\n4. ChatGPT, Gemini, Claude, Cursor and GitHub Copilot updates\n5. New AI models and releases\n6. AI agents and agentic AI developments\n7. MCP (Model Context Protocol) updates\n8. AI automation tools\n9. AI image, video and audio generation updates\n10. AI research papers and breakthroughs\n11. AI company announcements\n12. Emerging AI trends\n13. AI safety and security developments\n\nANALYSIS: Identify the important updates, remove duplicates (same story from several sites: keep the best source), drop low-quality items (directories, listicles, ads), categorize and rank by importance.\n\nSTRICT RULES\n- Use ONLY facts present in the search results. Never invent announcements, dates, features, numbers or quotes.\n- Preserve each item's original source URL and publication date. If a result has no date write \"date not stated\".\n- Clearly label items as \"Confirmed\" (reported by an official or reputable source) or \"Emerging trend\" (a pattern across several items, naming them).\n- If a section has no verified items write \"No verified updates found today.\" Do not pad.\n- Use simple explanations and a practical use case per major item.\n\nOUTPUT: return ONLY the HTML body (no markdown, no code fences, no preamble). Inline CSS, clean layout. Sections in this order:\n1. Today's Top AI Highlights (3-5 bullets)\n2. Newly Launched AI Tools\n3. Existing AI Tools - Latest Updates\n4. New AI Models\n5. AI Agents and MCP Developments\n6. AI Automation Updates\n7. AI Research and Breakthroughs\n8. Emerging AI Trends\n9. Why These Updates Matter\n10. Original Source Links (every URL used, with title and date)\nEach item: bold title linked to the source, 1-2 sentence summary, \"Practical use:\" line, \"Source: domain - date\".",
+          "maxIterations": 16
+        }
+      },
+      "id": "370a0cbd-10b6-45f1-bb6c-38f78aaba343",
+      "name": "AI Intelligence Agent",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        224,
+        96
+      ]
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-3.8-flash",
+        "options": {
+          "maxOutputTokens": 16384,
+          "temperature": 0.2
+        }
+      },
+      "id": "d1057179-b9f1-4405-b98b-247fb2d0a009",
+      "name": "Google Gemini Chat Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1.2,
+      "position": [
+        240,
+        320
+      ],
+      "credentials": {
+        "googlePalmApi": {
+          "id": "YOUR_CREDENTIAL_ID",
+          "name": "YOUR_GOOGLEPALMAPI_CREDENTIAL",
+          "__aiGatewayManaged": true
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.tavily.com/search",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpTemplatedCustomAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ query: $fromAi(\"query\", \"Web search query about recent AI news\", \"string\"), topic: $fromAi(\"topic\", \"news or general\", \"string\"), time_range: $fromAi(\"time_range\", \"day or week\", \"string\"), search_depth: \"basic\", max_results: 7, include_answer: false }) }}",
+        "options": {
+          "response": {
+            "response": {
+              "neverError": true
+            }
+          },
+          "timeout": 30000
+        }
+      },
+      "id": "6b55042f-ced1-4aaa-8c9e-35d9bff7df4c",
+      "name": "tavily_search",
+      "type": "n8n-nodes-base.httpRequestTool",
+      "typeVersion": 4.5,
+      "position": [
+        368,
+        320
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000,
+      "credentials": {
+        "httpTemplatedCustomAuth": {
+          "id": "YOUR_CREDENTIAL_ID",
+          "name": "YOUR_HTTPTEMPLATED_CREDENTIAL"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "sendTo": "YOUR_EMAIL@example.com",
+        "subject": "=AI Daily Intelligence Report - {{ $now.setZone(\"Asia/Kolkata\").toFormat(\"d LLL yyyy\") }}",
+        "message": "={{ $json.output }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "id": "8b17459f-308e-4e73-b9cc-dccafd81fb5e",
+      "name": "Send Report Email",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        672,
+        80
+      ],
+      "executeOnce": true,
+      "webhookId": "YOUR_WEBHOOK_ID",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "YOUR_CREDENTIAL_ID",
+          "name": "YOUR_GMAIL_CREDENTIAL"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "triggerAtHour": 4
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        0,
+        96
+      ],
+      "id": "de0564ae-1f17-410c-8e5e-7b5333f24ef1",
+      "name": "Schedule Trigger"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "AI Intelligence Agent": {
+      "main": [
+        [
+          {
+            "node": "Send Report Email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Intelligence Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "tavily_search": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Intelligence Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "AI Intelligence Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "timezone": "Asia/Kolkata",
+    "executionTimeout": 180,
+    "timeSavedMode": "fixed",
+    "callerPolicy": "workflowsFromSameOwner",
+    "availableInMCP": false,
+    "redactCallerExecutions": true
+  },
+  "versionId": "YOUR_VERSION_ID",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "YOUR_INSTANCE_ID"
+  },
+  "nodeGroups": [],
+  "id": "YOUR_WORKFLOW_ID",
+  "tags": []
+}
